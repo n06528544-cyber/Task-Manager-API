@@ -17,7 +17,7 @@ pub async fn hit(pool: &PgPool, key: &str, window_secs: i64) -> Result<i64, AppE
          VALUES ($1, to_timestamp(floor(extract(epoch FROM now())::double precision / $2) * $2), 1) \
          ON CONFLICT (key, window_start) \
          DO UPDATE SET \"count\" = rate_limits.\"count\" + 1 \
-         RETURNING \"count\"",
+         RETURNING CAST(\"count\" AS BIGINT) AS \"count\"",
     )
     .bind(key)
     .bind(window_secs as f64)

@@ -112,13 +112,12 @@ jobs:
 
       - name: Report failure output as annotations
         if: failure()
-        continue-on-error: true
         run: |
           python3 - ci-test.log ci-clippy.log ci-bootstrap.log ci-migrate.log ci-fmt.log <<'PY'
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)")
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)')
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
@@ -184,13 +183,12 @@ jobs:
 
       - name: Report failure output as annotations
         if: failure()
-        continue-on-error: true
         run: |
           python3 - ci-audit.log ci-lockfile.log <<'PY'
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)")
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)')
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)

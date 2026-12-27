@@ -1,0 +1,9 @@
+/target
+.env
+.env.*
+!.env.example
+.vercel
+node_modules
+
+# CI scratch logs (uploaded as artifacts, never committed)
+ci-*.log

@@ -1,0 +1,37 @@
+# Local development only. The credentials below are throwaway values for a
+# database that never leaves this machine — change them before any real use.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: taskforge
+      POSTGRES_PASSWORD: taskforge_dev_password
+      POSTGRES_DB: taskforge_dev
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskforge -d taskforge_dev"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://taskforge:taskforge_dev_password@db:5432/taskforge_dev
+      JWT_SECRET: local-development-secret-change-me-please-32chars
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      # Local server only: apply migrations at startup in compose. CI and
+      # deploys run the migrate binary instead (never function startup).
+      RUN_MIGRATIONS: "true"
+      RUST_LOG: info
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

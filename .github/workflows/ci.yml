@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: fmt, clippy, test (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: taskforge
+          POSTGRES_PASSWORD: taskforge_ci_password
+          POSTGRES_DB: taskforge_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskforge -d taskforge_test"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      # Direct (non-pooled) connection for migrations + tests in CI.
+      DATABASE_URL: postgres://taskforge:taskforge_ci_password@localhost:5432/taskforge_test
+      JWT_SECRET: ci-only-secret-with-at-least-32-characters
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+      RUST_LOG: info
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable, fmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: |
+          set +e
+          cargo fmt --all -- --check > ci-fmt.log 2>&1
+          code=$?
+          { echo '## cargo fmt --check'; echo '```diff'; head -c 60000 ci-fmt.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-fmt.log
+          exit $code
+
+      - name: Lint with clippy (warnings denied)
+        run: |
+          set +e
+          cargo clippy --all-targets --all-features -- -D warnings > ci-clippy.log 2>&1
+          code=$?
+          { echo '## cargo clippy'; echo '```text'; tail -c 60000 ci-clippy.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-clippy.log
+          exit $code
+
+      - name: Run migrations (direct URL, from CI — never at startup)
+        run: |
+          set +e
+          cargo run --bin migrate > ci-migrate.log 2>&1
+          code=$?
+          { echo '## migrations'; echo '```text'; tail -c 20000 ci-migrate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-migrate.log
+          exit $code
+
+      - name: Unit + integration tests against Postgres
+        run: |
+          set +e
+          cargo test --all-features -- --nocapture > ci-test.log 2>&1
+          code=$?
+          { echo '## cargo test'; echo '```text'; tail -c 60000 ci-test.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-test.log
+          exit $code
+
+      - name: Report failure output as annotations
+        if: failure()
+        run: |
+          python3 - ci-test.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
+          import base64, pathlib, re, sys
+          def esc(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|ERROR|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|sqlx feature|sqlx v0|To find dependencies)')
+          sections = []
+          for fname in sys.argv[1:]:
+              path = pathlib.Path(fname)
+              if not path.is_file() or path.stat().st_size == 0:
+                  continue
+              lines = path.read_text(errors="replace").splitlines()
+              hits_all = [ln for ln in lines if pat.search(ln)]
+              hits = hits_all[:30] + hits_all[-15:]
+              body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
+              sections.append(f"===== {fname} =====\n{body[:2800]}\n")
+          payload = "".join(sections)[:8500]
+          data = base64.b64encode(payload.encode()).decode()
+          for i in range(0, len(data), 3000):
+              print(f"::error title=ci-log-ci-digest.log-{i // 3000}::{esc(data[i:i + 3000])}")
+          PY
+
+      - name: Upload CI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs
+          path: ci-*.log
+          if-no-files-found: ignore
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Audit dependencies (RustSec)
+        run: |
+          set +e
+          cargo audit > ci-audit.log 2>&1
+          code=$?
+          { echo '## cargo audit'; echo '```text'; cat ci-audit.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-audit.log
+          exit $code
+
+      - name: Report failure output as annotations
+        if: failure()
+        run: |
+          python3 - ci-audit.log <<'PY'
+          import base64, pathlib, re, sys
+          def esc(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|ERROR|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|sqlx feature|sqlx v0|To find dependencies)')
+          sections = []
+          for fname in sys.argv[1:]:
+              path = pathlib.Path(fname)
+              if not path.is_file() or path.stat().st_size == 0:
+                  continue
+              lines = path.read_text(errors="replace").splitlines()
+              hits_all = [ln for ln in lines if pat.search(ln)]
+              hits = hits_all[:30] + hits_all[-15:]
+              body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
+              sections.append(f"===== {fname} =====\n{body[:2800]}\n")
+          payload = "".join(sections)[:8500]
+          data = base64.b64encode(payload.encode()).decode()
+          for i in range(0, len(data), 3000):
+              print(f"::error title=ci-log-ci-digest.log-{i // 3000}::{esc(data[i:i + 3000])}")
+          PY

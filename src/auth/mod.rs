@@ -92,12 +92,9 @@ pub fn create_access_token(
 /// generic 401 so clients cannot probe which check failed.
 pub fn decode_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> {
     let invalid = || AppError::InvalidToken("invalid or expired access token".into());
-    let token_data: TokenData<Claims> = decode(
-        token,
-        &DecodingKey::from_secret(secret.as_bytes()),
-        &Validation::default(),
-    )
-    .map_err(|_| invalid())?;
+    let key = DecodingKey::from_secret(secret.as_bytes()).map_err(|_| invalid())?;
+    let token_data: TokenData<Claims> =
+        decode(token, &key, &Validation::default()).map_err(|_| invalid())?;
     Uuid::parse_str(&token_data.claims.sub).map_err(|_| invalid())
 }
 

@@ -89,7 +89,10 @@ pub fn decode_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> 
     // Leeway 0: the same server issues and verifies tokens, so there is no
     // clock-skew excuse — a token dies exactly at `exp`. (jsonwebtoken's
     // default leeway is 60s, which would keep just-expired tokens valid.)
-    let validation = Validation { leeway: 0, ..Default::default() };
+    let validation = Validation {
+        leeway: 0,
+        ..Default::default()
+    };
     let token_data: TokenData<Claims> = decode(token, &key, &validation).map_err(|_| invalid())?;
     Uuid::parse_str(&token_data.claims.sub).map_err(|_| invalid())
 }

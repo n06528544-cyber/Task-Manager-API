@@ -69,7 +69,7 @@ jobs:
             git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          { echo '## cargo tree -i sqlx-mysql (expect: not in graph)'; cargo tree -e features -i sqlx-mysql || true; echo '## cargo tree -i sqlx-sqlite (expect: not in graph)'; cargo tree -e features -i sqlx-sqlite || true; } > ci-bootstrap.log 2>&1 || true
+          { echo '## tree --target all -e features -i sqlx-mysql'; cargo tree --target all -e features -i sqlx-mysql || true; echo '## tree --target all -e features -i sqlx-sqlite'; cargo tree --target all -e features -i sqlx-sqlite || true; echo '## tree --target all -e features -i sqlx-macros'; cargo tree --target all -e features -i sqlx-macros || true; } > ci-bootstrap.log 2>&1 || true
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2
@@ -114,17 +114,24 @@ jobs:
         if: failure()
         continue-on-error: true
         run: |
-          python3 - ci-test.log ci-bootstrap.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
-          import base64, pathlib, sys
+          python3 - ci-test.log ci-clippy.log ci-bootstrap.log ci-migrate.log ci-fmt.log <<'PY'
+          import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|To find dependencies)")
+          sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
               if not path.is_file() or path.stat().st_size == 0:
                   continue
-              data = base64.b64encode(path.read_bytes()[-32000:]).decode()
-              for i in range(0, len(data), 3000):
-                  print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
+              lines = path.read_text(errors="replace").splitlines()
+              hits = [ln for ln in lines if pat.search(ln)][-45:]
+              body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
+              sections.append(f"===== {fname} =====\n{body[:2800]}\n")
+          payload = "".join(sections)[:8500]
+          data = base64.b64encode(payload.encode()).decode()
+          for i in range(0, len(data), 3000):
+              print(f"::error title=ci-log-ci-digest.log-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
 
       - name: Upload CI logs
@@ -158,7 +165,7 @@ jobs:
           rm -f Cargo.lock
           cargo generate-lockfile > ci-lockfile.log 2>&1
           code=$?
-          { echo '## inverse trees (expect: not in graph)'; cargo tree -e features -i sqlx-mysql || true; cargo tree -e features -i sqlx-sqlite || true; } >> ci-lockfile.log 2>&1
+          { echo '## inverse trees --target all'; cargo tree --target all -e features -i sqlx-mysql || true; cargo tree --target all -e features -i sqlx-sqlite || true; cargo tree --target all -e features -i sqlx-macros || true; } >> ci-lockfile.log 2>&1
           { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat ci-lockfile.log
           exit $code
@@ -179,15 +186,22 @@ jobs:
         if: failure()
         continue-on-error: true
         run: |
-          python3 - ci-lockfile.log ci-audit.log <<'PY'
-          import base64, pathlib, sys
+          python3 - ci-audit.log ci-lockfile.log <<'PY'
+          import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|To find dependencies)")
+          sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
               if not path.is_file() or path.stat().st_size == 0:
                   continue
-              data = base64.b64encode(path.read_bytes()[-16000:]).decode()
-              for i in range(0, len(data), 3000):
-                  print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
+              lines = path.read_text(errors="replace").splitlines()
+              hits = [ln for ln in lines if pat.search(ln)][-45:]
+              body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
+              sections.append(f"===== {fname} =====\n{body[:2800]}\n")
+          payload = "".join(sections)[:8500]
+          data = base64.b64encode(payload.encode()).decode()
+          for i in range(0, len(data), 3000):
+              print(f"::error title=ci-log-ci-digest.log-{i // 3000}::{esc(data[i:i + 3000])}")
           PY

@@ -91,8 +91,7 @@ pub fn decode_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> 
     // default leeway is 60s, which would keep just-expired tokens valid.)
     let mut validation = Validation::default();
     validation.leeway = 0;
-    let token_data: TokenData<Claims> =
-        decode(token, &key, &validation).map_err(|_| invalid())?;
+    let token_data: TokenData<Claims> = decode(token, &key, &validation).map_err(|_| invalid())?;
     Uuid::parse_str(&token_data.claims.sub).map_err(|_| invalid())
 }
 

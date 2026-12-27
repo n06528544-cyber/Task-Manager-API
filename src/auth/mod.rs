@@ -86,8 +86,13 @@ pub fn create_access_token(user_id: Uuid, secret: &str, ttl_secs: i64) -> Result
 pub fn decode_access_token(token: &str, secret: &str) -> Result<Uuid, AppError> {
     let invalid = || AppError::InvalidToken("invalid or expired access token".into());
     let key = DecodingKey::from_secret(secret.as_bytes()).map_err(|_| invalid())?;
+    // Leeway 0: the same server issues and verifies tokens, so there is no
+    // clock-skew excuse — a token dies exactly at `exp`. (jsonwebtoken's
+    // default leeway is 60s, which would keep just-expired tokens valid.)
+    let mut validation = Validation::default();
+    validation.leeway = 0;
     let token_data: TokenData<Claims> =
-        decode(token, &key, &Validation::default()).map_err(|_| invalid())?;
+        decode(token, &key, &validation).map_err(|_| invalid())?;
     Uuid::parse_str(&token_data.claims.sub).map_err(|_| invalid())
 }
 
@@ -178,7 +183,7 @@ mod tests {
         let tampered = format!("{token}x");
         assert!(decode_access_token(&tampered, SECRET).is_err());
         // Already-expired token (negative TTL puts exp in the past).
-        let expired = create_access_token(user_id, SECRET, -10).expect("sign");
+        let expired = create_access_token(user_id, SECRET, -3600).expect("sign");
         assert!(decode_access_token(&expired, SECRET).is_err());
     }
 

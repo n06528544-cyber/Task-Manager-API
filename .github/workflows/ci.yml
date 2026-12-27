@@ -58,7 +58,8 @@ jobs:
         continue-on-error: true
         run: |
           cargo fmt --all || true
-          cargo update --workspace || true
+          rm -f Cargo.lock
+          cargo generate-lockfile || true
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -68,6 +69,7 @@ jobs:
             git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+          { echo '## cargo tree -i sqlx-mysql (expect: not in graph)'; cargo tree -e features -i sqlx-mysql || true; echo '## cargo tree -i sqlx-sqlite (expect: not in graph)'; cargo tree -e features -i sqlx-sqlite || true; } > ci-bootstrap.log 2>&1 || true
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2
@@ -112,7 +114,7 @@ jobs:
         if: failure()
         continue-on-error: true
         run: |
-          python3 - ci-test.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
+          python3 - ci-test.log ci-bootstrap.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
           import base64, pathlib, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -153,8 +155,10 @@ jobs:
       - name: Resolve latest compatible dependencies
         run: |
           set +e
-          cargo update --workspace > ci-lockfile.log 2>&1
+          rm -f Cargo.lock
+          cargo generate-lockfile > ci-lockfile.log 2>&1
           code=$?
+          { echo '## inverse trees (expect: not in graph)'; cargo tree -e features -i sqlx-mysql || true; cargo tree -e features -i sqlx-sqlite || true; } >> ci-lockfile.log 2>&1
           { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat ci-lockfile.log
           exit $code

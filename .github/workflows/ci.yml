@@ -6,7 +6,7 @@ on:
   pull_request:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
   pull-requests: write
 
@@ -48,6 +48,26 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      # TEMPORARY bootstrap (remove once the tree is formatted + locked):
+      # format and generate Cargo.lock in CI, committing the result back.
+      # Token pushes do not retrigger workflows, so a follow-up push from a
+      # maintainer is needed to run CI on the committed formatting.
+      - name: Bootstrap format + lockfile (push events)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          cargo fmt --all || true
+          cargo generate-lockfile || true
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to format or lock"
+          else
+            git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2

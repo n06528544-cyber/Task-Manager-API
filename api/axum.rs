@@ -37,8 +37,6 @@ async fn main() -> Result<(), Error> {
         }
     };
 
-    let app = ServiceBuilder::new()
-        .layer(VercelLayer::new())
-        .service(app);
+    let app = ServiceBuilder::new().layer(VercelLayer::new()).service(app);
     vercel_runtime::run(app).await
 }

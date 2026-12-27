@@ -1,6 +1,6 @@
 //! Task DTOs, enums, sort/cursor types for pagination.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -157,11 +157,8 @@ pub fn encode_cursor(position: &CursorPosition) -> String {
 
 pub fn decode_cursor(raw: &str) -> Result<CursorPosition, AppError> {
     let invalid = || AppError::field_error("cursor", "is invalid or expired");
-    let bytes = URL_SAFE_NO_PAD
-        .decode(raw)
-        .map_err(|_| invalid())?;
-    let payload: CursorPayload =
-        serde_json::from_slice(&bytes).map_err(|_| invalid())?;
+    let bytes = URL_SAFE_NO_PAD.decode(raw).map_err(|_| invalid())?;
+    let payload: CursorPayload = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
     let sort = TaskSort::parse(&payload.sort).map_err(|_| invalid())?;
     Ok(CursorPosition {
         sort,
@@ -301,8 +298,7 @@ mod tests {
             serde_json::to_string(&TaskStatus::InProgress).expect("serialize"),
             "\"in_progress\""
         );
-        let parsed: TaskStatus =
-            serde_json::from_str("\"in_progress\"").expect("deserialize");
+        let parsed: TaskStatus = serde_json::from_str("\"in_progress\"").expect("deserialize");
         assert_eq!(parsed, TaskStatus::InProgress);
     }
 
@@ -330,7 +326,10 @@ mod tests {
 
     #[test]
     fn sort_parse_accepts_only_documented_values() {
-        assert_eq!(TaskSort::parse("due_at_desc").expect("ok"), TaskSort::DueDesc);
+        assert_eq!(
+            TaskSort::parse("due_at_desc").expect("ok"),
+            TaskSort::DueDesc
+        );
         assert!(TaskSort::parse("title; DROP TABLE tasks").is_err());
     }
 }

@@ -9,9 +9,7 @@ use sqlx::{PgPool, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::AppError;
-use crate::models::task::{
-    task_from_row, TaskListFilter, TaskResponse, TaskSort,
-};
+use crate::models::task::{TaskListFilter, TaskResponse, TaskSort, task_from_row};
 
 const COLUMNS: &str =
     "id, user_id, title, description, status, priority, due_at, version, created_at, updated_at";
@@ -95,7 +93,12 @@ pub async fn update_for_user(
     .bind(patch.title.is_some())
     .bind(patch.title.as_deref())
     .bind(patch.description.is_some())
-    .bind(patch.description.as_ref().and_then(|value| value.as_deref()))
+    .bind(
+        patch
+            .description
+            .as_ref()
+            .and_then(|value| value.as_deref()),
+    )
     .bind(patch.status.is_some())
     .bind(patch.status)
     .bind(patch.priority.is_some())
@@ -108,11 +111,7 @@ pub async fn update_for_user(
     row.as_ref().map(task_from_row).transpose()
 }
 
-pub async fn delete_for_user(
-    pool: &PgPool,
-    id: Uuid,
-    user_id: Uuid,
-) -> Result<bool, AppError> {
+pub async fn delete_for_user(pool: &PgPool, id: Uuid, user_id: Uuid) -> Result<bool, AppError> {
     let result = sqlx::query("DELETE FROM tasks WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(user_id)
@@ -129,9 +128,7 @@ pub async fn list_for_user(
     user_id: Uuid,
     filter: &TaskListFilter,
 ) -> Result<Vec<TaskResponse>, AppError> {
-    let mut builder = QueryBuilder::new(format!(
-        "SELECT {COLUMNS} FROM tasks WHERE user_id = "
-    ));
+    let mut builder = QueryBuilder::new(format!("SELECT {COLUMNS} FROM tasks WHERE user_id = "));
     builder.push_bind(user_id);
 
     if let Some(status) = filter.status {
@@ -177,23 +174,21 @@ pub async fn list_for_user(
                 }
             }
         }
-        (TaskSort::DueDesc, Some(cursor)) => {
-            match cursor.due_at {
-                Some(due_at) => {
-                    builder.push(" AND (due_at < ");
-                    builder.push_bind(due_at);
-                    builder.push(" OR (due_at = ");
-                    builder.push_bind(due_at);
-                    builder.push(" AND id < ");
-                    builder.push_bind(cursor.id);
-                    builder.push(") OR due_at IS NULL)");
-                }
-                None => {
-                    builder.push(" AND due_at IS NULL AND id < ");
-                    builder.push_bind(cursor.id);
-                }
+        (TaskSort::DueDesc, Some(cursor)) => match cursor.due_at {
+            Some(due_at) => {
+                builder.push(" AND (due_at < ");
+                builder.push_bind(due_at);
+                builder.push(" OR (due_at = ");
+                builder.push_bind(due_at);
+                builder.push(" AND id < ");
+                builder.push_bind(cursor.id);
+                builder.push(") OR due_at IS NULL)");
             }
-        }
+            None => {
+                builder.push(" AND due_at IS NULL AND id < ");
+                builder.push_bind(cursor.id);
+            }
+        },
         (_, None) => {}
     }
 

@@ -14,8 +14,7 @@ use crate::models::auth::{
     AuthResponse, LoginRequest, LogoutRequest, RefreshRequest, RegisterRequest,
 };
 use crate::models::task::{
-    CreateTaskRequest, TaskListResponse, TaskPriority, TaskResponse, TaskStatus,
-    UpdateTaskRequest,
+    CreateTaskRequest, TaskListResponse, TaskPriority, TaskResponse, TaskStatus, UpdateTaskRequest,
 };
 use crate::models::user::UserPublic;
 use crate::routes::health::{HealthResponse, ReadyResponse};

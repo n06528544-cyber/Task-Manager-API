@@ -8,8 +8,8 @@ use std::error::Error;
 use std::sync::Arc;
 
 use sqlx::postgres::PgPoolOptions;
-use taskforge_api::config::Config;
 use taskforge_api::AppState;
+use taskforge_api::config::Config;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {

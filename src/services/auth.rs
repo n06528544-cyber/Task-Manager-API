@@ -5,23 +5,18 @@ use chrono::{Duration, Utc};
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::AppState;
 use crate::auth::{
-    create_access_token, generate_refresh_token, hash_password_blocking,
-    hash_refresh_token, verify_dummy_password_blocking, verify_password_blocking,
+    create_access_token, generate_refresh_token, hash_password_blocking, hash_refresh_token,
+    verify_dummy_password_blocking, verify_password_blocking,
 };
 use crate::error::AppError;
 use crate::models::auth::{AuthResponse, LoginRequest, RefreshRequest, RegisterRequest};
-use crate::models::user::{normalize_email, UserPublic, UserRecord};
+use crate::models::user::{UserPublic, UserRecord, normalize_email};
 use crate::repositories::{rate_limits, refresh_tokens, users};
-use crate::AppState;
 
-async fn check_rate_limit(
-    state: &AppState,
-    key: String,
-    limit: i64,
-) -> Result<(), AppError> {
-    let count = rate_limits::hit(&state.pool, &key, state.config.rate_limit_window_secs)
-        .await?;
+async fn check_rate_limit(state: &AppState, key: String, limit: i64) -> Result<(), AppError> {
+    let count = rate_limits::hit(&state.pool, &key, state.config.rate_limit_window_secs).await?;
     if count > limit {
         tracing::info!(rate_limit_key = %key, count, limit, "rate limit exceeded");
         return Err(AppError::RateLimited);
@@ -73,14 +68,12 @@ pub async fn register(
 
     let email = normalize_email(&request.email);
     let password = request.password.clone();
-    let password_hash = tokio::task::spawn_blocking(move || {
-        hash_password_blocking(&password)
-    })
-    .await
-    .map_err(|err| {
-        tracing::error!(error = %err, "password hashing task failed");
-        AppError::Internal("password hashing failed".into())
-    })??;
+    let password_hash = tokio::task::spawn_blocking(move || hash_password_blocking(&password))
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "password hashing task failed");
+            AppError::Internal("password hashing failed".into())
+        })??;
 
     let user = match users::create(&state.pool, &email, &password_hash).await {
         Ok(user) => user,
@@ -109,14 +102,12 @@ pub async fn login(
     let verified = match &user {
         Some(user) => {
             let stored_hash = user.password_hash.clone();
-            tokio::task::spawn_blocking(move || {
-                verify_password_blocking(&password, &stored_hash)
-            })
-            .await
-            .map_err(|err| {
-                tracing::error!(error = %err, "password verification task failed");
-                AppError::Internal("password verification failed".into())
-            })?
+            tokio::task::spawn_blocking(move || verify_password_blocking(&password, &stored_hash))
+                .await
+                .map_err(|err| {
+                    tracing::error!(error = %err, "password verification task failed");
+                    AppError::Internal("password verification failed".into())
+                })?
         }
         None => {
             // Unknown email: verify against a dummy hash so the response time
@@ -140,10 +131,7 @@ pub async fn login(
 /// Rotate a refresh token. Presenting a revoked token is treated as token
 /// theft: the entire family (every token descending from the same login) is
 /// revoked and the caller must log in again.
-pub async fn refresh(
-    state: &AppState,
-    request: RefreshRequest,
-) -> Result<AuthResponse, AppError> {
+pub async fn refresh(state: &AppState, request: RefreshRequest) -> Result<AuthResponse, AppError> {
     request.validate()?;
     let presented_hash = hash_refresh_token(&request.refresh_token);
     let record = refresh_tokens::find_by_hash(&state.pool, &presented_hash)

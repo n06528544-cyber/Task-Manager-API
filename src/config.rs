@@ -122,15 +122,17 @@ impl Config {
     fn validate(&self) -> Result<(), ConfigError> {
         check_jwt_secret(&self.jwt_secret)?;
         if self.database_url.trim().is_empty() {
-            return Err(ConfigError::Invalid("DATABASE_URL must not be empty".into()));
-        }
-        if self.access_token_ttl_secs <= 0 || self.refresh_token_ttl_secs <= 0 {
             return Err(ConfigError::Invalid(
-                "token TTLs must be positive".into(),
+                "DATABASE_URL must not be empty".into(),
             ));
         }
+        if self.access_token_ttl_secs <= 0 || self.refresh_token_ttl_secs <= 0 {
+            return Err(ConfigError::Invalid("token TTLs must be positive".into()));
+        }
         if self.max_body_bytes == 0 {
-            return Err(ConfigError::Invalid("MAX_BODY_BYTES must be positive".into()));
+            return Err(ConfigError::Invalid(
+                "MAX_BODY_BYTES must be positive".into(),
+            ));
         }
         if self.request_timeout_secs == 0 {
             return Err(ConfigError::Invalid(
@@ -183,9 +185,10 @@ where
     T::Err: fmt::Display,
 {
     match std::env::var(key) {
-        Ok(value) if !value.trim().is_empty() => value.trim().parse::<T>().map_err(|err| {
-            ConfigError::Invalid(format!("{key} must be a valid number: {err}"))
-        }),
+        Ok(value) if !value.trim().is_empty() => value
+            .trim()
+            .parse::<T>()
+            .map_err(|err| ConfigError::Invalid(format!("{key} must be a valid number: {err}"))),
         _ => Ok(default),
     }
 }

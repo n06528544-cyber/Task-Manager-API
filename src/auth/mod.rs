@@ -1,21 +1,19 @@
 //! Authentication primitives: Argon2id password hashing, HS256 access JWTs,
 //! opaque rotating refresh tokens, and the [`AuthUser`] Axum extractor.
 
-use argon2::password_hash::{rand_core::OsRng, PasswordHash, SaltString};
+use argon2::password_hash::{PasswordHash, SaltString, rand_core::OsRng};
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use chrono::Utc;
-use jsonwebtoken::{
-    decode, encode, DecodingKey, EncodingKey, Header, TokenData, Validation,
-};
+use jsonwebtoken::{DecodingKey, EncodingKey, Header, TokenData, Validation, decode, encode};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::error::AppError;
 use crate::AppState;
+use crate::error::AppError;
 
 /// Precomputed Argon2id hash of a throwaway password, verified (and the
 /// result discarded) when a login email does not exist, so unknown-email and
@@ -64,11 +62,7 @@ pub fn verify_dummy_password_blocking(password: &str) {
 }
 
 /// Issue a short-lived HS256 access token for `user_id`.
-pub fn create_access_token(
-    user_id: Uuid,
-    secret: &str,
-    ttl_secs: i64,
-) -> Result<String, AppError> {
+pub fn create_access_token(user_id: Uuid, secret: &str, ttl_secs: i64) -> Result<String, AppError> {
     let now = Utc::now().timestamp();
     let claims = Claims {
         sub: user_id.to_string(),
@@ -165,7 +159,10 @@ mod tests {
     fn password_hash_verifies_and_rejects() {
         let hash = hash_password_blocking("correct horse battery staple").expect("hash");
         assert!(hash.starts_with("$argon2id$"));
-        assert!(verify_password_blocking("correct horse battery staple", &hash));
+        assert!(verify_password_blocking(
+            "correct horse battery staple",
+            &hash
+        ));
         assert!(!verify_password_blocking("wrong password", &hash));
         assert!(!verify_password_blocking("anything", "not-a-phc-string"));
     }
@@ -174,7 +171,10 @@ mod tests {
     fn access_token_roundtrip_and_tamper_rejection() {
         let user_id = Uuid::new_v4();
         let token = create_access_token(user_id, SECRET, 900).expect("sign");
-        assert_eq!(decode_access_token(&token, SECRET).expect("decode"), user_id);
+        assert_eq!(
+            decode_access_token(&token, SECRET).expect("decode"),
+            user_id
+        );
         assert!(decode_access_token(&token, "a-different-secret-32-chars-long!!").is_err());
         let tampered = format!("{token}x");
         assert!(decode_access_token(&tampered, SECRET).is_err());

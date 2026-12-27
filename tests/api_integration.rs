@@ -12,17 +12,17 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
-use axum::Router;
-use serde_json::{json, Value};
-use sqlx::postgres::PgPoolOptions;
+use serde_json::{Value, json};
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 use uuid::Uuid;
 
 use taskforge_api::config::Config;
-use taskforge_api::{router, AppState};
+use taskforge_api::{AppState, router};
 
 struct TestApp {
     app: Router,
@@ -99,10 +99,7 @@ async fn send_with_headers(
     }
     let body_bytes = match &body {
         Some(value) => {
-            builder = builder.header(
-                axum::http::header::CONTENT_TYPE,
-                "application/json",
-            );
+            builder = builder.header(axum::http::header::CONTENT_TYPE, "application/json");
             serde_json::to_vec(value).expect("serialize request body")
         }
         None => Vec::new(),
@@ -134,7 +131,10 @@ async fn register_user(app: &Router) -> (String, String, String) {
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "register failed: {body}");
-    let access = body["access_token"].as_str().expect("access_token").to_owned();
+    let access = body["access_token"]
+        .as_str()
+        .expect("access_token")
+        .to_owned();
     let refresh = body["refresh_token"]
         .as_str()
         .expect("refresh_token")
@@ -169,8 +169,7 @@ async fn health_ready_and_docs_routes() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["status"], "ready");
 
-    let (status, openapi, _) =
-        send(&test.app, Method::GET, "/openapi.json", None, None).await;
+    let (status, openapi, _) = send(&test.app, Method::GET, "/openapi.json", None, None).await;
     assert_eq!(status, StatusCode::OK);
     assert!(openapi["paths"].get("/api/v1/tasks").is_some(), "{openapi}");
     assert!(openapi["paths"].get("/api/v1/auth/refresh").is_some());
@@ -248,15 +247,19 @@ async fn invalid_input_is_rejected_with_details() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
     assert_eq!(body["error"]["code"], "validation_error");
-    assert!(body["error"]["details"]["email"].as_array().is_some(), "{body}");
-    assert!(body["error"]["details"]["password"]
-        .as_array()
-        .is_some());
+    assert!(
+        body["error"]["details"]["email"].as_array().is_some(),
+        "{body}"
+    );
+    assert!(body["error"]["details"]["password"].as_array().is_some());
 
     let (access, _, _) = register_user(app).await;
 
     // Blank and over-long titles fail validation (422)...
-    for payload in [json!({ "title": "   " }), json!({ "title": "x".repeat(201) })] {
+    for payload in [
+        json!({ "title": "   " }),
+        json!({ "title": "x".repeat(201) }),
+    ] {
         let (status, body, _) = send(
             app,
             Method::POST,
@@ -295,7 +298,9 @@ async fn unauthorized_requests_are_rejected() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
         assert_eq!(body["error"]["code"], "invalid_token");
         assert!(
-            body["error"]["request_id"].as_str().is_some_and(|id| !id.is_empty()),
+            body["error"]["request_id"]
+                .as_str()
+                .is_some_and(|id| !id.is_empty()),
             "error envelope must carry a request_id: {body}"
         );
     }
@@ -475,7 +480,10 @@ async fn cursor_pagination_edges() {
     .await;
     assert_eq!(status, StatusCode::OK, "{page1}");
     assert_eq!(page1["items"].as_array().expect("items").len(), 2);
-    let cursor = page1["next_cursor"].as_str().expect("next_cursor").to_owned();
+    let cursor = page1["next_cursor"]
+        .as_str()
+        .expect("next_cursor")
+        .to_owned();
     assert_eq!(page1["items"][0]["title"], "task number 2");
 
     // Page 2 has the remaining task and no further cursor.

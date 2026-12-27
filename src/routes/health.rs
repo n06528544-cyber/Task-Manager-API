@@ -1,14 +1,14 @@
 //! Liveness (`/health`) and readiness (`/ready`) endpoints, outside the
 //! `/api/v1` prefix.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use axum::Json;
 use serde::Serialize;
 use utoipa::ToSchema;
 
-use crate::error::ErrorEnvelope;
 use crate::AppState;
+use crate::error::ErrorEnvelope;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct RootResponse {
@@ -62,9 +62,7 @@ pub async fn health() -> Json<HealthResponse> {
         (status = 503, description = "Database is unreachable", body = ReadyResponse)
     )
 )]
-pub async fn ready(
-    State(state): State<AppState>,
-) -> (StatusCode, Json<ReadyResponse>) {
+pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<ReadyResponse>) {
     let probe = tokio::time::timeout(
         std::time::Duration::from_secs(2),
         sqlx::query("SELECT 1").execute(&state.pool),

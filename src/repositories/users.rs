@@ -4,7 +4,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::error::AppError;
-use crate::models::user::{user_from_row, UserRecord};
+use crate::models::user::{UserRecord, user_from_row};
 
 pub async fn create(
     pool: &PgPool,
@@ -22,25 +22,19 @@ pub async fn create(
     user_from_row(&row)
 }
 
-pub async fn find_by_email(
-    pool: &PgPool,
-    email: &str,
-) -> Result<Option<UserRecord>, AppError> {
-    let row = sqlx::query(
-        "SELECT id, email, password_hash, created_at FROM users WHERE email = $1",
-    )
-    .bind(email)
-    .fetch_optional(pool)
-    .await?;
+pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserRecord>, AppError> {
+    let row =
+        sqlx::query("SELECT id, email, password_hash, created_at FROM users WHERE email = $1")
+            .bind(email)
+            .fetch_optional(pool)
+            .await?;
     row.as_ref().map(user_from_row).transpose()
 }
 
 pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<UserRecord>, AppError> {
-    let row = sqlx::query(
-        "SELECT id, email, password_hash, created_at FROM users WHERE id = $1",
-    )
-    .bind(id)
-    .fetch_optional(pool)
-    .await?;
+    let row = sqlx::query("SELECT id, email, password_hash, created_at FROM users WHERE id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
     row.as_ref().map(user_from_row).transpose()
 }

@@ -1,18 +1,18 @@
 //! `/api/v1/auth/*` and `/api/v1/me` handlers.
 
+use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use axum::Json;
 use validator::Validate;
 
+use crate::AppState;
 use crate::auth::AuthUser;
-use crate::error::{from_json_rejection, AppError, ErrorEnvelope};
+use crate::error::{AppError, ErrorEnvelope, from_json_rejection};
 use crate::models::auth::{
     AuthResponse, LoginRequest, LogoutRequest, RefreshRequest, RegisterRequest,
 };
 use crate::models::user::UserPublic;
 use crate::services;
-use crate::AppState;
 
 /// Best-effort client IP for rate-limit keys. On Vercel the platform sets
 /// `x-forwarded-for` / `x-vercel-forwarded-for`; the first hop wins.

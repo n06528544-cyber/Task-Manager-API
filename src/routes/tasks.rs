@@ -1,20 +1,20 @@
 //! `/api/v1/tasks` handlers. Every handler takes [`AuthUser`]; ownership is
 //! enforced in the repository (`user_id` filter) and surfaced as `404`.
 
+use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::Json;
 use uuid::Uuid;
 
+use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{
-    from_json_rejection, from_path_rejection, from_query_rejection, AppError, ErrorEnvelope,
+    AppError, ErrorEnvelope, from_json_rejection, from_path_rejection, from_query_rejection,
 };
 use crate::models::task::{
     CreateTaskRequest, ListTasksQuery, TaskListResponse, TaskResponse, UpdateTaskRequest,
 };
 use crate::services;
-use crate::AppState;
 
 #[utoipa::path(
     get,

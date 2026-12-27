@@ -16,14 +16,14 @@ pub mod services;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::extract::Request;
-use axum::http::{header, HeaderValue, Method};
+use axum::http::{HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::Response;
 use axum::routing::{delete, get, patch, post};
-use axum::Router;
-use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
@@ -74,13 +74,10 @@ pub async fn build_app(config: Config) -> Result<Router, AppError> {
 /// Run the embedded migrations. Used by the `migrate` binary, the local
 /// server (opt-in), and tests — never at Vercel function startup.
 pub async fn run_migrations(pool: &PgPool) -> Result<(), AppError> {
-    sqlx::migrate!()
-        .run(pool)
-        .await
-        .map_err(|err| {
-            tracing::error!(error = %err, "database migration failed");
-            AppError::Internal(format!("database migration failed: {err}"))
-        })?;
+    sqlx::migrate!().run(pool).await.map_err(|err| {
+        tracing::error!(error = %err, "database migration failed");
+        AppError::Internal(format!("database migration failed: {err}"))
+    })?;
     Ok(())
 }
 

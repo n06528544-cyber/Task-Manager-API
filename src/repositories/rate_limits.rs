@@ -11,11 +11,7 @@ use crate::error::AppError;
 /// Increment the counter for `key` in the current fixed window and return
 /// the new count. The caller compares it against its limit; a count greater
 /// than the limit means "reject".
-pub async fn hit(
-    pool: &PgPool,
-    key: &str,
-    window_secs: i64,
-) -> Result<i64, AppError> {
+pub async fn hit(pool: &PgPool, key: &str, window_secs: i64) -> Result<i64, AppError> {
     let row = sqlx::query(
         "INSERT INTO rate_limits (key, window_start, \"count\") \
          VALUES ($1, to_timestamp(floor(extract(epoch FROM now())::double precision / $2) * $2), 1) \

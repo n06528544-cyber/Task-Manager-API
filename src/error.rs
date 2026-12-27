@@ -5,11 +5,11 @@
 //! [`tracing`] and never sent to clients; 5xx responses always carry the
 //! generic message `"internal server error"`.
 
+use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use utoipa::ToSchema;
 
@@ -101,17 +101,13 @@ impl AppError {
     }
 
     pub fn field_error(field: &str, message: impl Into<String>) -> Self {
-        AppError::validation_details(
-            "validation failed",
-            json!({ field: [message.into()] }),
-        )
+        AppError::validation_details("validation failed", json!({ field: [message.into()] }))
     }
 
     /// Optimistic-locking failure carrying both versions for the client.
     pub fn version_conflict(current_version: i32, provided_version: i32) -> Self {
         AppError::Conflict {
-            message: "task was modified by another request; reload it and retry"
-                .to_owned(),
+            message: "task was modified by another request; reload it and retry".to_owned(),
             details: json!({
                 "current_version": current_version,
                 "provided_version": provided_version,
@@ -142,9 +138,7 @@ impl AppError {
             AppError::Conflict { .. } | AppError::EmailTaken => StatusCode::CONFLICT,
             AppError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             AppError::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
-            AppError::Database(_) | AppError::Internal(_) => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
+            AppError::Database(_) | AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 
@@ -181,9 +175,7 @@ impl AppError {
             AppError::Conflict { message, .. } => message.clone(),
             AppError::EmailTaken => "email already registered".to_owned(),
             AppError::RateLimited => "too many attempts; try again later".to_owned(),
-            AppError::Database(_) | AppError::Internal(_) => {
-                "internal server error".to_owned()
-            }
+            AppError::Database(_) | AppError::Internal(_) => "internal server error".to_owned(),
         }
     }
 
@@ -198,9 +190,7 @@ impl AppError {
     /// True when this is the Postgres unique-violation SQLSTATE (23505).
     pub fn is_unique_violation(&self) -> bool {
         match self {
-            AppError::Database(sqlx::Error::Database(db)) => {
-                db.code().as_deref() == Some("23505")
-            }
+            AppError::Database(sqlx::Error::Database(db)) => db.code().as_deref() == Some("23505"),
             _ => false,
         }
     }
@@ -212,12 +202,7 @@ impl From<validator::ValidationErrors> for AppError {
         for (field, field_errors) in errors.iter() {
             let messages = field_errors
                 .iter()
-                .map(|err| {
-                    err.message
-                        .as_deref()
-                        .unwrap_or("invalid value")
-                        .to_owned()
-                })
+                .map(|err| err.message.as_deref().unwrap_or("invalid value").to_owned())
                 .collect::<Vec<_>>();
             details.insert(field.to_owned(), messages);
         }
@@ -287,11 +272,16 @@ mod tests {
             .scope("req-test-1".to_owned(), async { app_error.into_response() })
             .await;
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        let bytes = to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
         let value: Value = serde_json::from_slice(&bytes).expect("json");
         assert_eq!(value["error"]["code"], "validation_error");
         assert_eq!(value["error"]["request_id"], "req-test-1");
-        assert_eq!(value["error"]["details"]["email"][0], "must be a valid email");
+        assert_eq!(
+            value["error"]["details"]["email"][0],
+            "must be a valid email"
+        );
     }
 
     #[tokio::test]
@@ -299,7 +289,9 @@ mod tests {
         let app_error = AppError::Internal("pq: password authentication failed".into());
         let response = app_error.into_response();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        let bytes = to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let bytes = to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
         let text = String::from_utf8_lossy(&bytes);
         assert!(!text.contains("password authentication"));
         assert!(text.contains("internal server error"));

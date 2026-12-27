@@ -4,13 +4,13 @@
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::AppState;
 use crate::error::AppError;
 use crate::models::task::{
-    decode_cursor, encode_cursor, CreateTaskRequest, ListTasksQuery, TaskListFilter,
-    TaskListResponse, TaskPriority, TaskResponse, TaskSort, TaskStatus, UpdateTaskRequest,
+    CreateTaskRequest, ListTasksQuery, TaskListFilter, TaskListResponse, TaskPriority,
+    TaskResponse, TaskSort, TaskStatus, UpdateTaskRequest, decode_cursor, encode_cursor,
 };
 use crate::repositories::tasks::{self, TaskPatch};
-use crate::AppState;
 
 pub const DEFAULT_PAGE_LIMIT: i64 = 20;
 pub const MAX_PAGE_LIMIT: i64 = 100;
@@ -18,10 +18,7 @@ pub const MAX_PAGE_LIMIT: i64 = 100;
 fn validated_title(title: &str) -> Result<String, AppError> {
     let trimmed = title.trim();
     if trimmed.is_empty() {
-        return Err(AppError::field_error(
-            "title",
-            "must not be blank",
-        ));
+        return Err(AppError::field_error("title", "must not be blank"));
     }
     if trimmed.chars().count() > 200 {
         return Err(AppError::field_error(
@@ -111,11 +108,7 @@ pub async fn list_tasks(
     Ok(TaskListResponse { items, next_cursor })
 }
 
-pub async fn get_task(
-    state: &AppState,
-    user_id: Uuid,
-    id: Uuid,
-) -> Result<TaskResponse, AppError> {
+pub async fn get_task(state: &AppState, user_id: Uuid, id: Uuid) -> Result<TaskResponse, AppError> {
     tasks::find_by_id_for_user(&state.pool, id, user_id)
         .await?
         .ok_or_else(|| AppError::not_found("task"))
@@ -156,11 +149,7 @@ pub async fn update_task(
     }
 }
 
-pub async fn delete_task(
-    state: &AppState,
-    user_id: Uuid,
-    id: Uuid,
-) -> Result<(), AppError> {
+pub async fn delete_task(state: &AppState, user_id: Uuid, id: Uuid) -> Result<(), AppError> {
     let deleted = tasks::delete_for_user(&state.pool, id, user_id).await?;
     if deleted {
         Ok(())

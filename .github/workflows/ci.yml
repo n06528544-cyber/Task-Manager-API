@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  issues: write
+  pull-requests: write
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -51,16 +53,57 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: |
+          set +e
+          cargo fmt --all -- --check > ci-fmt.log 2>&1
+          code=$?
+          { echo '## cargo fmt --check'; echo '```diff'; head -c 60000 ci-fmt.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-fmt.log
+          exit $code
 
       - name: Lint with clippy (warnings denied)
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: |
+          set +e
+          cargo clippy --all-targets --all-features -- -D warnings > ci-clippy.log 2>&1
+          code=$?
+          { echo '## cargo clippy'; echo '```text'; tail -c 60000 ci-clippy.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-clippy.log
+          exit $code
 
       - name: Run migrations (direct URL, from CI — never at startup)
-        run: cargo run --bin migrate
+        run: |
+          set +e
+          cargo run --bin migrate > ci-migrate.log 2>&1
+          code=$?
+          { echo '## migrations'; echo '```text'; tail -c 20000 ci-migrate.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-migrate.log
+          exit $code
 
       - name: Unit + integration tests against Postgres
-        run: cargo test --all-features -- --nocapture
+        run: |
+          set +e
+          cargo test --all-features -- --nocapture > ci-test.log 2>&1
+          code=$?
+          { echo '## cargo test'; echo '```text'; tail -c 60000 ci-test.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-test.log
+          exit $code
+
+      - name: Report failure output as a commit comment
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for f in ci-fmt.log ci-clippy.log ci-migrate.log ci-test.log; do
+            [ -s "$f" ] || continue
+            python3 - "$f" > /tmp/comment.json <<'PY'
+          import json, sys, pathlib
+          text = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-12000:]
+          body = "### CI failure output `" + sys.argv[1] + "`\n\n```text\n" + text + "\n```"
+          print(json.dumps({"body": body}))
+          PY
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" --input /tmp/comment.json || true
+          done
 
       - name: Upload Cargo.lock
         if: always()
@@ -82,11 +125,28 @@ jobs:
       - name: Generate lockfile if needed
         run: |
           set +e
-          cargo generate-lockfile > /tmp/lockfile.log 2>&1
+          cargo generate-lockfile > ci-lockfile.log 2>&1
           code=$?
-          { echo '## cargo generate-lockfile'; echo '```text'; cat /tmp/lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          cat /tmp/lockfile.log
+          { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-lockfile.log
           exit $code
+
+      - name: Report failure output as a commit comment
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for f in ci-lockfile.log; do
+            [ -s "$f" ] || continue
+            python3 - "$f" > /tmp/comment.json <<'PY'
+          import json, sys, pathlib
+          text = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-12000:]
+          body = "### CI failure output `" + sys.argv[1] + "`\n\n```text\n" + text + "\n```"
+          print(json.dumps({"body": body}))
+          PY
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" --input /tmp/comment.json || true
+          done
 
       - name: Audit dependencies (RustSec)
         uses: rustsec/audit-check@v2

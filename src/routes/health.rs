@@ -64,7 +64,7 @@ pub async fn health() -> Json<HealthResponse> {
 pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<ReadyResponse>) {
     let probe = tokio::time::timeout(
         std::time::Duration::from_secs(2),
-        sqlx_core::query("SELECT 1").execute(&state.pool),
+        sqlx_core::query::query("SELECT 1").execute(&state.pool),
     )
     .await;
     match probe {

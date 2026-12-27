@@ -3,7 +3,7 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx_core::Row;
+use sqlx_core::row::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;

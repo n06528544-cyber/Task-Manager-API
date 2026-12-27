@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx_core::Row;
+use sqlx_core::row::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 

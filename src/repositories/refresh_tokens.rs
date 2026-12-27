@@ -6,7 +6,7 @@
 //! is treated as theft and revokes the whole family (see the auth service).
 
 use chrono::{DateTime, Utc};
-use sqlx_core::Row;
+use sqlx_core::row::Row;
 use sqlx_postgres::PgPool;
 use uuid::Uuid;
 
@@ -38,7 +38,7 @@ pub async fn create(
     token_hash: &str,
     expires_at: DateTime<Utc>,
 ) -> Result<Uuid, AppError> {
-    let row = sqlx_core::query(
+    let row = sqlx_core::query::query(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at) \
          VALUES ($1, $2, $3, $4) RETURNING id",
     )
@@ -55,7 +55,7 @@ pub async fn find_by_hash(
     pool: &PgPool,
     token_hash: &str,
 ) -> Result<Option<RefreshTokenRecord>, AppError> {
-    let row = sqlx_core::query(
+    let row = sqlx_core::query::query(
         "SELECT id, user_id, family_id, expires_at, revoked_at \
          FROM refresh_tokens WHERE token_hash = $1",
     )
@@ -67,7 +67,7 @@ pub async fn find_by_hash(
 
 /// Revoke one token. Returns `true` if a live token was revoked.
 pub async fn revoke(pool: &PgPool, id: Uuid) -> Result<bool, AppError> {
-    let result = sqlx_core::query(
+    let result = sqlx_core::query::query(
         "UPDATE refresh_tokens SET revoked_at = now() \
          WHERE id = $1 AND revoked_at IS NULL",
     )
@@ -79,7 +79,7 @@ pub async fn revoke(pool: &PgPool, id: Uuid) -> Result<bool, AppError> {
 
 /// Revoke every live token in a family (reuse detection / theft response).
 pub async fn revoke_family(pool: &PgPool, family_id: Uuid) -> Result<u64, AppError> {
-    let result = sqlx_core::query(
+    let result = sqlx_core::query::query(
         "UPDATE refresh_tokens SET revoked_at = now() \
          WHERE family_id = $1 AND revoked_at IS NULL",
     )
@@ -101,7 +101,7 @@ pub async fn rotate(
     new_expires_at: DateTime<Utc>,
 ) -> Result<bool, AppError> {
     let mut tx = pool.begin().await?;
-    let revoked = sqlx_core::query(
+    let revoked = sqlx_core::query::query(
         "UPDATE refresh_tokens SET revoked_at = now() \
          WHERE id = $1 AND revoked_at IS NULL",
     )
@@ -112,7 +112,7 @@ pub async fn rotate(
         tx.rollback().await?;
         return Ok(false);
     }
-    sqlx_core::query(
+    sqlx_core::query::query(
         "INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at) \
          VALUES ($1, $2, $3, $4)",
     )

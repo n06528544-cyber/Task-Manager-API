@@ -117,14 +117,15 @@ jobs:
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)')
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|ERROR|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|sqlx feature|To find dependencies)')
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
               if not path.is_file() or path.stat().st_size == 0:
                   continue
               lines = path.read_text(errors="replace").splitlines()
-              hits = [ln for ln in lines if pat.search(ln)][-45:]
+              hits_all = [ln for ln in lines if pat.search(ln)]
+              hits = hits_all[:30] + hits_all[-15:]
               body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
               sections.append(f"===== {fname} =====\n{body[:2800]}\n")
           payload = "".join(sections)[:8500]
@@ -188,14 +189,15 @@ jobs:
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)')
+          pat = re.compile(r'(^error|error\[|FAILED|failures:|panicked|assertion|ERROR|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|sqlx feature|To find dependencies)')
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
               if not path.is_file() or path.stat().st_size == 0:
                   continue
               lines = path.read_text(errors="replace").splitlines()
-              hits = [ln for ln in lines if pat.search(ln)][-45:]
+              hits_all = [ln for ln in lines if pat.search(ln)]
+              hits = hits_all[:30] + hits_all[-15:]
               body = "\n".join(hits + ["--- tail ---"] + lines[-12:])
               sections.append(f"===== {fname} =====\n{body[:2800]}\n")
           payload = "".join(sections)[:8500]

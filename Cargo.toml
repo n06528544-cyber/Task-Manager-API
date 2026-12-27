@@ -1,0 +1,56 @@
+[package]
+name = "taskforge-api"
+version = "0.1.0"
+edition = "2024"
+description = "Portfolio REST API: Rust (axum 0.8) + PostgreSQL (sqlx) on Vercel, with JWT access tokens and rotating refresh tokens."
+license = "MIT"
+publish = false
+
+[dependencies]
+argon2 = "0.5"
+axum = "0.8"
+base64 = "0.22"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy = "0.15"
+jsonwebtoken = { version = "9", features = ["rust_crypto"] }
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "uuid", "migrate"] }
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "limit", "timeout", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+utoipa = { version = "6", features = ["chrono", "uuid"] }
+utoipa-swagger-ui = { version = "10", features = ["axum", "vendored"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+validator = { version = "0.19", features = ["derive"] }
+vercel_runtime = { version = "2", features = ["axum"] }
+
+[dev-dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+uuid = { version = "1", features = ["v4"] }
+
+# One [[bin]] per Vercel function handler in api/, plus the local server and
+# the migration runner. Binary names must be unique.
+[[bin]]
+name = "axum"
+path = "api/axum.rs"
+
+[[bin]]
+name = "local"
+path = "src/bin/local.rs"
+
+[[bin]]
+name = "migrate"
+path = "src/bin/migrate.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3

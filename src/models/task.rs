@@ -85,8 +85,9 @@ impl std::fmt::Display for TaskPriority {
 /// Sort orders supported by `GET /tasks`. The value is parsed against a
 /// whitelist and then mapped to fixed SQL fragments in the repository —
 /// sort keys are never interpolated into SQL from user input.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TaskSort {
+    #[default]
     CreatedDesc,
     CreatedAsc,
     DueAsc,
@@ -114,12 +115,6 @@ impl TaskSort {
                 "must be one of created_at_desc, created_at_asc, due_at_asc, due_at_desc",
             )),
         }
-    }
-}
-
-impl Default for TaskSort {
-    fn default() -> Self {
-        TaskSort::CreatedDesc
     }
 }
 

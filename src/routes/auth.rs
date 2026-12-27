@@ -18,12 +18,12 @@ use crate::services;
 /// `x-forwarded-for` / `x-vercel-forwarded-for`; the first hop wins.
 pub fn client_ip(headers: &HeaderMap) -> String {
     for name in ["x-forwarded-for", "x-vercel-forwarded-for"] {
-        if let Some(value) = headers.get(name).and_then(|v| v.to_str().ok()) {
-            if let Some(first) = value.split(',').next() {
-                let trimmed = first.trim();
-                if !trimmed.is_empty() {
-                    return trimmed.to_owned();
-                }
+        if let Some(value) = headers.get(name).and_then(|v| v.to_str().ok())
+            && let Some(first) = value.split(',').next()
+        {
+            let trimmed = first.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_owned();
             }
         }
     }

@@ -97,3 +97,19 @@ at the bottom with increasing numbers.
 - **Consequences:** Deployment smoke tests can distinguish config problems
   from code problems. The instance recovers on its next cold start once env
   vars are fixed; local/test paths still fail fast as usual.
+
+## ADR-009 — No sqlx `macros` feature; migrations loaded at runtime
+
+- **Decision:** Depend on sqlx with `default-features = false` (Postgres
+  features only) and load migrations with `Migrator::new("migrations")`
+  instead of the `sqlx::migrate!()` macro.
+- **Rejected:** Keeping sqlx's default features / the `macros` feature.
+  They drag `sqlx-mysql` and `sqlx-sqlite` into a Postgres-only dependency
+  tree, which RustSec flags (`rsa 0.9.10` RUSTSEC-2023-0071,
+  `libsqlite3-sys 0.30.1` RUSTSEC-2026-0459) — failing `cargo audit` for
+  drivers this app never runs. Also rejected: `.cargo/audit.toml` ignores
+  (silencing the signal instead of removing the dead dependencies).
+- **Consequences:** The `migrations/` directory must sit in the binary's
+  working directory (repo root locally and in CI, `/app` in Docker — the
+  image already copies it there). We lose compile-time embedding of
+  migration files; CI's migrate step catches a bad path immediately.

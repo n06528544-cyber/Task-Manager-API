@@ -71,10 +71,20 @@ pub async fn build_app(config: Config) -> Result<Router, AppError> {
     Ok(router(state))
 }
 
-/// Run the embedded migrations. Used by the `migrate` binary, the local
-/// server (opt-in), and tests — never at Vercel function startup.
+/// Run the migrations from `./migrations` (relative to the working
+/// directory: repo root in CI/local runs, `/app` in the Docker image).
+/// Used by the `migrate` binary, the local server (opt-in), and tests —
+/// never at Vercel function startup. Loaded at runtime instead of via
+/// `sqlx::migrate!()` so the `macros` feature — and the MySQL/SQLite
+/// drivers it pulls into this Postgres-only build — stays out (ADR-009).
 pub async fn run_migrations(pool: &PgPool) -> Result<(), AppError> {
-    sqlx::migrate!().run(pool).await.map_err(|err| {
+    let migrator = sqlx::migrate::Migrator::new(std::path::Path::new("migrations"))
+        .await
+        .map_err(|err| {
+            tracing::error!(error = %err, "loading migrations failed");
+            AppError::Internal(format!("loading migrations failed: {err}"))
+        })?;
+    migrator.run(pool).await.map_err(|err| {
         tracing::error!(error = %err, "database migration failed");
         AppError::Internal(format!("database migration failed: {err}"))
     })?;

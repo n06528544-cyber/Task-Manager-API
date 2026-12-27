@@ -58,7 +58,7 @@ jobs:
         continue-on-error: true
         run: |
           cargo fmt --all || true
-          cargo generate-lockfile || true
+          cargo update --workspace || true
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
@@ -112,7 +112,7 @@ jobs:
         if: failure()
         continue-on-error: true
         run: |
-          python3 - ci-fmt.log ci-clippy.log ci-migrate.log ci-test.log <<'PY'
+          python3 - ci-test.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
           import base64, pathlib, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -120,10 +120,18 @@ jobs:
               path = pathlib.Path(fname)
               if not path.is_file() or path.stat().st_size == 0:
                   continue
-              data = base64.b64encode(path.read_bytes()[-16000:]).decode()
+              data = base64.b64encode(path.read_bytes()[-32000:]).decode()
               for i in range(0, len(data), 3000):
                   print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
+
+      - name: Upload CI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs
+          path: ci-*.log
+          if-no-files-found: ignore
 
       - name: Upload Cargo.lock
         if: always()
@@ -142,10 +150,10 @@ jobs:
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Generate lockfile if needed
+      - name: Resolve latest compatible dependencies
         run: |
           set +e
-          cargo generate-lockfile > ci-lockfile.log 2>&1
+          cargo update --workspace > ci-lockfile.log 2>&1
           code=$?
           { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat ci-lockfile.log

@@ -80,7 +80,13 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Generate lockfile if needed
-        run: cargo generate-lockfile
+        run: |
+          set +e
+          cargo generate-lockfile > /tmp/lockfile.log 2>&1
+          code=$?
+          { echo '## cargo generate-lockfile'; echo '```text'; cat /tmp/lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/lockfile.log
+          exit $code
 
       - name: Audit dependencies (RustSec)
         uses: rustsec/audit-check@v2

@@ -42,6 +42,7 @@ async fn test_app_with_config(mut modify: impl FnMut(&mut Config)) -> Option<Tes
             return None;
         }
     };
+    taskforge_api::init_tracing();
     let pool = PgPoolOptions::new()
         .max_connections(8)
         .connect(&database_url)

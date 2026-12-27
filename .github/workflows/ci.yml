@@ -69,7 +69,7 @@ jobs:
             git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          { echo '## tree --target all -i sqlx-mysql'; cargo tree --target all -i sqlx-mysql || true; echo '## tree --target all -i sqlx-sqlite'; cargo tree --target all -i sqlx-sqlite || true; echo '## tree --target all -i sqlx-macros'; cargo tree --target all -i sqlx-macros || true; echo '## tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; } > ci-bootstrap.log 2>&1 || true
+          { echo '## forward: cargo tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; echo '## inverse: cargo tree --target all -i sqlx-mysql'; cargo tree --target all -i sqlx-mysql || true; echo '## inverse: cargo tree --target all -i sqlx-sqlite'; cargo tree --target all -i sqlx-sqlite || true; echo '## inverse: cargo tree --target all -i sqlx-macros'; cargo tree --target all -i sqlx-macros || true; } > ci-trees.log 2>&1 || true
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2
@@ -113,7 +113,7 @@ jobs:
       - name: Report failure output as annotations
         if: failure()
         run: |
-          python3 - ci-test.log ci-clippy.log ci-bootstrap.log ci-migrate.log ci-fmt.log <<'PY'
+          python3 - ci-test.log ci-clippy.log ci-trees.log ci-migrate.log ci-fmt.log <<'PY'
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -165,7 +165,7 @@ jobs:
           rm -f Cargo.lock
           cargo generate-lockfile > ci-lockfile.log 2>&1
           code=$?
-          { echo '## inverse trees --target all'; cargo tree --target all -i sqlx-mysql || true; cargo tree --target all -i sqlx-sqlite || true; cargo tree --target all -i sqlx-macros || true; echo '## tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; } >> ci-lockfile.log 2>&1
+          { echo '## forward: cargo tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; echo '## inverse: cargo tree --target all -i sqlx-mysql'; cargo tree --target all -i sqlx-mysql || true; echo '## inverse: cargo tree --target all -i sqlx-sqlite'; cargo tree --target all -i sqlx-sqlite || true; echo '## inverse: cargo tree --target all -i sqlx-macros'; cargo tree --target all -i sqlx-macros || true; } >> ci-lockfile.log 2>&1
           { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat ci-lockfile.log
           exit $code

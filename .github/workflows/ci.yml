@@ -6,9 +6,7 @@ on:
   pull_request:
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -49,27 +47,6 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      # TEMPORARY bootstrap (remove once the tree is formatted + locked):
-      # format and generate Cargo.lock in CI, committing the result back.
-      # Token pushes do not retrigger workflows, so a follow-up push from a
-      # maintainer is needed to run CI on the committed formatting.
-      - name: Bootstrap format + lockfile (push events)
-        if: github.event_name == 'push'
-        continue-on-error: true
-        run: |
-          cargo fmt --all || true
-          rm -f Cargo.lock
-          cargo generate-lockfile || true
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "nothing to format or lock"
-          else
-            git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-          { echo '## sqlx-family packages+features'; cargo tree --target all -e features --format '{p} [{f}]' 2>/dev/null | grep -E 'sqlx[- ]' | head -40 || true; echo '## grep parents sqlx-mysql'; cargo tree --target all 2>/dev/null | grep -B6 -A1 'sqlx-mysql v' | head -30 || true; echo '## grep parents sqlx-macros v'; cargo tree --target all 2>/dev/null | grep -B6 -A1 'sqlx-macros v' | head -30 || true; } > ci-trees.log 2>&1 || true
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2
@@ -113,7 +90,7 @@ jobs:
       - name: Report failure output as annotations
         if: failure()
         run: |
-          python3 - ci-test.log ci-clippy.log ci-trees.log ci-migrate.log ci-fmt.log <<'PY'
+          python3 - ci-test.log ci-clippy.log ci-migrate.log ci-fmt.log <<'PY'
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -142,33 +119,12 @@ jobs:
           path: ci-*.log
           if-no-files-found: ignore
 
-      - name: Upload Cargo.lock
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cargo-lock
-          path: Cargo.lock
-          if-no-files-found: ignore
-
   audit:
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Resolve latest compatible dependencies
-        run: |
-          set +e
-          rm -f Cargo.lock
-          cargo generate-lockfile > ci-lockfile.log 2>&1
-          code=$?
-          { echo '## sqlx-family packages+features'; cargo tree --target all -e features --format '{p} [{f}]' 2>/dev/null | grep -E 'sqlx[- ]' | head -40 || true; echo '## grep parents sqlx-mysql'; cargo tree --target all 2>/dev/null | grep -B6 -A1 'sqlx-mysql v' | head -30 || true; echo '## grep parents sqlx-macros v'; cargo tree --target all 2>/dev/null | grep -B6 -A1 'sqlx-macros v' | head -30 || true; } >> ci-lockfile.log 2>&1
-          { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          cat ci-lockfile.log
-          exit $code
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@cargo-audit
@@ -185,7 +141,7 @@ jobs:
       - name: Report failure output as annotations
         if: failure()
         run: |
-          python3 - ci-audit.log ci-lockfile.log <<'PY'
+          python3 - ci-audit.log <<'PY'
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")

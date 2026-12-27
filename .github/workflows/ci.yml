@@ -88,22 +88,22 @@ jobs:
           cat ci-test.log
           exit $code
 
-      - name: Report failure output as a commit comment
+      - name: Report failure output as annotations
         if: failure()
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for f in ci-fmt.log ci-clippy.log ci-migrate.log ci-test.log; do
-            [ -s "$f" ] || continue
-            python3 - "$f" > /tmp/comment.json <<'PY'
-          import json, sys, pathlib
-          text = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-12000:]
-          body = "### CI failure output `" + sys.argv[1] + "`\n\n```text\n" + text + "\n```"
-          print(json.dumps({"body": body}))
+          python3 - ci-fmt.log ci-clippy.log ci-migrate.log ci-test.log <<'PY'
+          import base64, pathlib, sys
+          def esc(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          for fname in sys.argv[1:]:
+              path = pathlib.Path(fname)
+              if not path.is_file() or path.stat().st_size == 0:
+                  continue
+              data = base64.b64encode(path.read_bytes()[-16000:]).decode()
+              for i in range(0, len(data), 3000):
+                  print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" --input /tmp/comment.json || true
-          done
 
       - name: Upload Cargo.lock
         if: always()
@@ -131,22 +131,22 @@ jobs:
           cat ci-lockfile.log
           exit $code
 
-      - name: Report failure output as a commit comment
+      - name: Report failure output as annotations
         if: failure()
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for f in ci-lockfile.log; do
-            [ -s "$f" ] || continue
-            python3 - "$f" > /tmp/comment.json <<'PY'
-          import json, sys, pathlib
-          text = pathlib.Path(sys.argv[1]).read_text(errors="replace")[-12000:]
-          body = "### CI failure output `" + sys.argv[1] + "`\n\n```text\n" + text + "\n```"
-          print(json.dumps({"body": body}))
+          python3 - ci-lockfile.log <<'PY'
+          import base64, pathlib, sys
+          def esc(text):
+              return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          for fname in sys.argv[1:]:
+              path = pathlib.Path(fname)
+              if not path.is_file() or path.stat().st_size == 0:
+                  continue
+              data = base64.b64encode(path.read_bytes()[-16000:]).decode()
+              for i in range(0, len(data), 3000):
+                  print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" --input /tmp/comment.json || true
-          done
 
       - name: Audit dependencies (RustSec)
         uses: rustsec/audit-check@v2

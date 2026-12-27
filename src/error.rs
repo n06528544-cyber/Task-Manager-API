@@ -79,7 +79,7 @@ pub enum AppError {
     ServiceUnavailable(String),
 
     #[error("database error: {0}")]
-    Database(#[from] sqlx::Error),
+    Database(#[from] sqlx_core::Error),
 
     #[error("internal error: {0}")]
     Internal(String),
@@ -190,7 +190,7 @@ impl AppError {
     /// True when this is the Postgres unique-violation SQLSTATE (23505).
     pub fn is_unique_violation(&self) -> bool {
         match self {
-            AppError::Database(sqlx::Error::Database(db)) => db.code().as_deref() == Some("23505"),
+            AppError::Database(sqlx_core::Error::Database(db)) => db.code().as_deref() == Some("23505"),
             _ => false,
         }
     }

@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx_core::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -42,7 +42,7 @@ pub fn normalize_email(email: &str) -> String {
     email.trim().to_lowercase()
 }
 
-pub fn user_from_row(row: &sqlx::postgres::PgRow) -> Result<UserRecord, AppError> {
+pub fn user_from_row(row: &sqlx_postgres::PgRow) -> Result<UserRecord, AppError> {
     Ok(UserRecord {
         id: row.try_get("id")?,
         email: row.try_get("email")?,

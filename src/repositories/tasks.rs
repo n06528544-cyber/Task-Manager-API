@@ -5,7 +5,8 @@
 //! missing one, and services translate "no row" into `404`.
 
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, QueryBuilder};
+use sqlx_core::query::QueryBuilder;
+use sqlx_postgres::PgPool;
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -23,7 +24,7 @@ pub async fn create(
     priority: &str,
     due_at: Option<DateTime<Utc>>,
 ) -> Result<TaskResponse, AppError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx_core::query(&format!(
         "INSERT INTO tasks (user_id, title, description, status, priority, due_at) \
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING {COLUMNS}"
     ))
@@ -43,7 +44,7 @@ pub async fn find_by_id_for_user(
     id: Uuid,
     user_id: Uuid,
 ) -> Result<Option<TaskResponse>, AppError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx_core::query(&format!(
         "SELECT {COLUMNS} FROM tasks WHERE id = $1 AND user_id = $2"
     ))
     .bind(id)
@@ -76,7 +77,7 @@ pub async fn update_for_user(
     expected_version: i32,
     patch: &TaskPatch,
 ) -> Result<Option<TaskResponse>, AppError> {
-    let row = sqlx::query(&format!(
+    let row = sqlx_core::query(&format!(
         "UPDATE tasks SET \
             title       = CASE WHEN $3::boolean THEN $4::text ELSE title END, \
             description = CASE WHEN $5::boolean THEN $6::text ELSE description END, \
@@ -112,7 +113,7 @@ pub async fn update_for_user(
 }
 
 pub async fn delete_for_user(pool: &PgPool, id: Uuid, user_id: Uuid) -> Result<bool, AppError> {
-    let result = sqlx::query("DELETE FROM tasks WHERE id = $1 AND user_id = $2")
+    let result = sqlx_core::query("DELETE FROM tasks WHERE id = $1 AND user_id = $2")
         .bind(id)
         .bind(user_id)
         .execute(pool)

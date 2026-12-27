@@ -4,7 +4,8 @@
 //! counters live in the `rate_limits` table: one atomic upsert-and-increment
 //! per attempt, keyed by (caller key, window start).
 
-use sqlx::{PgPool, Row};
+use sqlx_core::Row;
+use sqlx_postgres::PgPool;
 
 use crate::error::AppError;
 
@@ -12,7 +13,7 @@ use crate::error::AppError;
 /// the new count. The caller compares it against its limit; a count greater
 /// than the limit means "reject".
 pub async fn hit(pool: &PgPool, key: &str, window_secs: i64) -> Result<i64, AppError> {
-    let row = sqlx::query(
+    let row = sqlx_core::query(
         "INSERT INTO rate_limits (key, window_start, \"count\") \
          VALUES ($1, to_timestamp(floor(extract(epoch FROM now())::double precision / $2) * $2), 1) \
          ON CONFLICT (key, window_start) \

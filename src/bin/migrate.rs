@@ -4,7 +4,7 @@
 
 use std::error::Error;
 
-use sqlx::postgres::PgPoolOptions;
+use sqlx_postgres::PgPoolOptions;
 use taskforge_api::config::Config;
 
 #[tokio::main]

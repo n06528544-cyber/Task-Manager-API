@@ -113,3 +113,24 @@ at the bottom with increasing numbers.
   working directory (repo root locally and in CI, `/app` in Docker — the
   image already copies it there). We lose compile-time embedding of
   migration files; CI's migrate step catches a bad path immediately.
+
+## ADR-010 — Depend on sqlx-core + sqlx-postgres directly, not the umbrella
+
+- **Decision:** Drop the `sqlx` umbrella crate; depend on `sqlx-core` and
+  `sqlx-postgres` directly (the umbrella only re-exported them plus weak
+  feature forwards). Supersedes the dependency half of ADR-009.
+- **Context:** Even with `default-features = false` and Postgres-only
+  features, a fresh `Cargo.lock` still contained `sqlx-mysql`,
+  `sqlx-sqlite`, `sqlx-macros` and their vulnerable transitive deps
+  (`rsa 0.9.10`, `libsqlite3-sys 0.30.1`), failing `cargo audit`.
+  `cargo tree --target all` (plain and feature edges) proved them
+  unreachable for every target, and the enabled feature list on `sqlx`
+  was exactly Postgres-only — Cargo records the umbrella's weak
+  forwards (`dep?/feature`) in the lock graph regardless.
+- **Rejected:** `.cargo/audit.toml` ignores (leaves vulnerable crates in
+  the lock and risks masking future findings); sqlx 0.9 upgrade (same
+  weak-forward structure, likely same lock ghosts, plus major-version
+  churn); hand-pruning `Cargo.lock` (Cargo regenerates it).
+- **Consequences:** Imports name `sqlx_core`/`sqlx_postgres` directly.
+  `cargo audit` now scans a lock with no driver ghosts. If a future
+  feature needs umbrella-only surface (e.g. `query!` macros), revisit.

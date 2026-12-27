@@ -7,7 +7,7 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use sqlx::postgres::PgPoolOptions;
+use sqlx_postgres::PgPoolOptions;
 use taskforge_api::AppState;
 use taskforge_api::config::Config;
 

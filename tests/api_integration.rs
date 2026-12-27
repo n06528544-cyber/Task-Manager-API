@@ -16,8 +16,8 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use serde_json::{Value, json};
-use sqlx::PgPool;
-use sqlx::postgres::PgPoolOptions;
+use sqlx_postgres::PgPool;
+use sqlx_postgres::PgPoolOptions;
 use tower::ServiceExt;
 use uuid::Uuid;
 

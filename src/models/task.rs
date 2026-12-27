@@ -3,7 +3,7 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::Row;
+use sqlx_core::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
@@ -191,7 +191,7 @@ impl TaskResponse {
     }
 }
 
-pub fn task_from_row(row: &sqlx::postgres::PgRow) -> Result<TaskResponse, AppError> {
+pub fn task_from_row(row: &sqlx_postgres::PgRow) -> Result<TaskResponse, AppError> {
     let status_raw: String = row.try_get("status")?;
     let priority_raw: String = row.try_get("priority")?;
     // The database CHECK constraints guarantee these parse; a failure here is

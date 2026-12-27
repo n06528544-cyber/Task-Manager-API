@@ -1,6 +1,6 @@
 //! SQL for the `users` table.
 
-use sqlx::PgPool;
+use sqlx_postgres::PgPool;
 use uuid::Uuid;
 
 use crate::error::AppError;
@@ -11,7 +11,7 @@ pub async fn create(
     email: &str,
     password_hash: &str,
 ) -> Result<UserRecord, AppError> {
-    let row = sqlx::query(
+    let row = sqlx_core::query(
         "INSERT INTO users (email, password_hash) VALUES ($1, $2) \
          RETURNING id, email, password_hash, created_at",
     )
@@ -24,7 +24,7 @@ pub async fn create(
 
 pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserRecord>, AppError> {
     let row =
-        sqlx::query("SELECT id, email, password_hash, created_at FROM users WHERE email = $1")
+        sqlx_core::query("SELECT id, email, password_hash, created_at FROM users WHERE email = $1")
             .bind(email)
             .fetch_optional(pool)
             .await?;
@@ -32,7 +32,7 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserReco
 }
 
 pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<UserRecord>, AppError> {
-    let row = sqlx::query("SELECT id, email, password_hash, created_at FROM users WHERE id = $1")
+    let row = sqlx_core::query("SELECT id, email, password_hash, created_at FROM users WHERE id = $1")
         .bind(id)
         .fetch_optional(pool)
         .await?;

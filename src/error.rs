@@ -199,12 +199,20 @@ impl AppError {
 impl From<validator::ValidationErrors> for AppError {
     fn from(errors: validator::ValidationErrors) -> Self {
         let mut details: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (field, field_errors) in errors.0.iter() {
-            let messages = field_errors
-                .iter()
-                .map(|err| err.message.as_deref().unwrap_or("invalid value").to_owned())
-                .collect::<Vec<_>>();
-            details.insert(field.to_owned(), messages);
+        for (field, kind) in errors.0.iter() {
+            let messages = match kind {
+                validator::ValidationErrorsKind::Field(field_errors) => field_errors
+                    .iter()
+                    .map(|err| err.message.as_deref().unwrap_or("invalid value").to_owned())
+                    .collect::<Vec<_>>(),
+                // Our DTOs have no nested validated structs, but stay total
+                // if that ever changes: report a generic message per field.
+                validator::ValidationErrorsKind::Struct(_)
+                | validator::ValidationErrorsKind::List(_) => {
+                    vec!["invalid value".to_owned()]
+                }
+            };
+            details.insert(field.to_string(), messages);
         }
         let details = serde_json::to_value(details).unwrap_or(Value::Null);
         AppError::Validation {

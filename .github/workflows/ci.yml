@@ -151,6 +151,18 @@ jobs:
           cat ci-lockfile.log
           exit $code
 
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Audit dependencies (RustSec)
+        run: |
+          set +e
+          cargo audit > ci-audit.log 2>&1
+          code=$?
+          { echo '## cargo audit'; echo '```text'; cat ci-audit.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-audit.log
+          exit $code
+
       - name: Report failure output as annotations
         if: failure()
         continue-on-error: true
@@ -167,15 +179,3 @@ jobs:
               for i in range(0, len(data), 3000):
                   print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
-
-      - name: Install cargo-audit
-        uses: taiki-e/install-action@cargo-audit
-
-      - name: Audit dependencies (RustSec)
-        run: |
-          set +e
-          cargo audit > ci-audit.log 2>&1
-          code=$?
-          { echo '## cargo audit'; echo '```text'; cat ci-audit.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          cat ci-audit.log
-          exit $code

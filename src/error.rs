@@ -190,7 +190,9 @@ impl AppError {
     /// True when this is the Postgres unique-violation SQLSTATE (23505).
     pub fn is_unique_violation(&self) -> bool {
         match self {
-            AppError::Database(sqlx_core::Error::Database(db)) => db.code().as_deref() == Some("23505"),
+            AppError::Database(sqlx_core::Error::Database(db)) => {
+                db.code().as_deref() == Some("23505")
+            }
             _ => false,
         }
     }

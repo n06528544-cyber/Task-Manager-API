@@ -32,9 +32,10 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserReco
 }
 
 pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<UserRecord>, AppError> {
-    let row = sqlx_core::query("SELECT id, email, password_hash, created_at FROM users WHERE id = $1")
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
+    let row =
+        sqlx_core::query("SELECT id, email, password_hash, created_at FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
     row.as_ref().map(user_from_row).transpose()
 }

@@ -69,7 +69,7 @@ jobs:
             git commit -m "style: cargo fmt + Cargo.lock (bootstrap)"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-          { echo '## tree --target all -e features -i sqlx-mysql'; cargo tree --target all -e features -i sqlx-mysql || true; echo '## tree --target all -e features -i sqlx-sqlite'; cargo tree --target all -e features -i sqlx-sqlite || true; echo '## tree --target all -e features -i sqlx-macros'; cargo tree --target all -e features -i sqlx-macros || true; } > ci-bootstrap.log 2>&1 || true
+          { echo '## tree --target all -i sqlx-mysql'; cargo tree --target all -i sqlx-mysql || true; echo '## tree --target all -i sqlx-sqlite'; cargo tree --target all -i sqlx-sqlite || true; echo '## tree --target all -i sqlx-macros'; cargo tree --target all -i sqlx-macros || true; echo '## tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; } > ci-bootstrap.log 2>&1 || true
 
       - name: Cache Cargo build
         uses: Swatinem/rust-cache@v2
@@ -118,7 +118,7 @@ jobs:
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|To find dependencies)")
+          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)")
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)
@@ -165,7 +165,7 @@ jobs:
           rm -f Cargo.lock
           cargo generate-lockfile > ci-lockfile.log 2>&1
           code=$?
-          { echo '## inverse trees --target all'; cargo tree --target all -e features -i sqlx-mysql || true; cargo tree --target all -e features -i sqlx-sqlite || true; cargo tree --target all -e features -i sqlx-macros || true; } >> ci-lockfile.log 2>&1
+          { echo '## inverse trees --target all'; cargo tree --target all -i sqlx-mysql || true; cargo tree --target all -i sqlx-sqlite || true; cargo tree --target all -i sqlx-macros || true; echo '## tree --target all -e features -p sqlx'; cargo tree --target all -e features -p sqlx || true; } >> ci-lockfile.log 2>&1
           { echo '## cargo generate-lockfile'; echo '```text'; cat ci-lockfile.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cat ci-lockfile.log
           exit $code
@@ -190,7 +190,7 @@ jobs:
           import base64, pathlib, re, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|To find dependencies)")
+          pat = re.compile(r"(^error|error\[|FAILED|failures:|panicked|assertion|test result:|Crate:|RUSTSEC|vulnerabilities found|warning: nothing|sqlx-(mysql|sqlite|macros)|feature "|To find dependencies)")
           sections = []
           for fname in sys.argv[1:]:
               path = pathlib.Path(fname)

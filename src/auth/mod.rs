@@ -70,12 +70,11 @@ pub fn create_access_token(user_id: Uuid, secret: &str, ttl_secs: i64) -> Result
         iat: now,
         jti: Uuid::new_v4().to_string(),
     };
-    encode(
-        &Header::default(),
-        &claims,
-        &EncodingKey::from_secret(secret.as_bytes()),
-    )
-    .map_err(|err| {
+    let key = EncodingKey::from_secret(secret.as_bytes()).map_err(|err| {
+        tracing::error!(error = %err, "access token key setup failed");
+        AppError::Internal("token signing failed".into())
+    })?;
+    encode(&Header::default(), &claims, &key).map_err(|err| {
         tracing::error!(error = %err, "access token signing failed");
         AppError::Internal("token signing failed".into())
     })

@@ -8,7 +8,6 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::error::ErrorEnvelope;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct RootResponse {

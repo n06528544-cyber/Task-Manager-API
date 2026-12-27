@@ -18,10 +18,10 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{HeaderValue, Method, header};
+use axum::http::{header, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::Response;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{get, post};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::{AllowOrigin, CorsLayer};
@@ -131,9 +131,10 @@ pub fn degraded_router() -> Router {
 }
 
 fn layer_router(app: Router, config: &Config) -> Router {
-    app.layer(TimeoutLayer::new(Duration::from_secs(
-        config.request_timeout_secs,
-    )))
+    app.layer(TimeoutLayer::with_status_code(
+        StatusCode::REQUEST_TIMEOUT,
+        Duration::from_secs(config.request_timeout_secs),
+    ))
     .layer(RequestBodyLimitLayer::new(config.max_body_bytes))
     .layer(TraceLayer::new_for_http())
     .layer(build_cors(&config.cors_allowed_origins))

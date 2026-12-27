@@ -105,7 +105,7 @@ pub async fn rotate(
          WHERE id = $1 AND revoked_at IS NULL",
     )
     .bind(presented_id)
-    .execute(&mut tx)
+    .execute(&mut *tx)
     .await?;
     if revoked.rows_affected() != 1 {
         tx.rollback().await?;
@@ -119,7 +119,7 @@ pub async fn rotate(
     .bind(family_id)
     .bind(new_token_hash)
     .bind(new_expires_at)
-    .execute(&mut tx)
+    .execute(&mut *tx)
     .await?;
     tx.commit().await?;
     Ok(true)

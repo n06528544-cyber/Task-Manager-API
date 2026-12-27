@@ -155,7 +155,7 @@ jobs:
         if: failure()
         continue-on-error: true
         run: |
-          python3 - ci-lockfile.log <<'PY'
+          python3 - ci-lockfile.log ci-audit.log <<'PY'
           import base64, pathlib, sys
           def esc(text):
               return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -168,7 +168,14 @@ jobs:
                   print(f"::error title=ci-log-{fname}-{i // 3000}::{esc(data[i:i + 3000])}")
           PY
 
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
       - name: Audit dependencies (RustSec)
-        uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          cargo audit > ci-audit.log 2>&1
+          code=$?
+          { echo '## cargo audit'; echo '```text'; cat ci-audit.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cat ci-audit.log
+          exit $code

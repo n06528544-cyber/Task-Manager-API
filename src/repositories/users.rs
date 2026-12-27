@@ -1,6 +1,6 @@
 //! SQL for the `users` table.
 
-use sqlx::{PgPool, Row};
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::error::AppError;

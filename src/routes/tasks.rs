@@ -38,7 +38,7 @@ use crate::services;
 pub async fn list_tasks(
     auth: AuthUser,
     State(state): State<AppState>,
-    query: Result<Query<ListTasksQuery>, axum::extract::QueryRejection>,
+    query: Result<Query<ListTasksQuery>, axum::extract::rejection::QueryRejection>,
 ) -> Result<Json<TaskListResponse>, AppError> {
     let Query(query) = query.map_err(from_query_rejection)?;
     let response = services::tasks::list_tasks(&state, auth.user_id, query).await?;
@@ -61,7 +61,7 @@ pub async fn list_tasks(
 pub async fn create_task(
     auth: AuthUser,
     State(state): State<AppState>,
-    payload: Result<Json<CreateTaskRequest>, axum::extract::JsonRejection>,
+    payload: Result<Json<CreateTaskRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<(StatusCode, Json<TaskResponse>), AppError> {
     let Json(request) = payload.map_err(from_json_rejection)?;
     let task = services::tasks::create_task(&state, auth.user_id, request).await?;
@@ -84,7 +84,7 @@ pub async fn create_task(
 pub async fn get_task(
     auth: AuthUser,
     State(state): State<AppState>,
-    path: Result<Path<Uuid>, axum::extract::PathRejection>,
+    path: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let Path(id) = path.map_err(from_path_rejection)?;
     let task = services::tasks::get_task(&state, auth.user_id, id).await?;
@@ -110,8 +110,8 @@ pub async fn get_task(
 pub async fn update_task(
     auth: AuthUser,
     State(state): State<AppState>,
-    path: Result<Path<Uuid>, axum::extract::PathRejection>,
-    payload: Result<Json<UpdateTaskRequest>, axum::extract::JsonRejection>,
+    path: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
+    payload: Result<Json<UpdateTaskRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let Path(id) = path.map_err(from_path_rejection)?;
     let Json(request) = payload.map_err(from_json_rejection)?;
@@ -135,7 +135,7 @@ pub async fn update_task(
 pub async fn delete_task(
     auth: AuthUser,
     State(state): State<AppState>,
-    path: Result<Path<Uuid>, axum::extract::PathRejection>,
+    path: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
 ) -> Result<StatusCode, AppError> {
     let Path(id) = path.map_err(from_path_rejection)?;
     services::tasks::delete_task(&state, auth.user_id, id).await?;

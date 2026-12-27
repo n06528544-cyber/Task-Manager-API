@@ -48,22 +48,22 @@ pub enum AppError {
     #[error("validation failed: {message}")]
     Validation { message: String, details: Value },
 
-    #[error("bad request: {message}")]
+    #[error("bad request: {0}")]
     BadRequest(String),
 
-    #[error("unauthorized: {message}")]
+    #[error("unauthorized: {0}")]
     Unauthorized(String),
 
     #[error("invalid credentials")]
     InvalidCredentials,
 
-    #[error("invalid token: {message}")]
+    #[error("invalid token: {0}")]
     InvalidToken(String),
 
     #[error("refresh token reuse detected")]
     TokenReuseDetected,
 
-    #[error("not found: {resource}")]
+    #[error("not found: {0}")]
     NotFound(String),
 
     #[error("conflict: {message}")]
@@ -75,13 +75,13 @@ pub enum AppError {
     #[error("rate limit exceeded")]
     RateLimited,
 
-    #[error("service unavailable: {message}")]
+    #[error("service unavailable: {0}")]
     ServiceUnavailable(String),
 
     #[error("database error")]
     Database(#[from] sqlx::Error),
 
-    #[error("internal error: {message}")]
+    #[error("internal error: {0}")]
     Internal(String),
 }
 
@@ -199,7 +199,7 @@ impl AppError {
 impl From<validator::ValidationErrors> for AppError {
     fn from(errors: validator::ValidationErrors) -> Self {
         let mut details: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (field, field_errors) in errors.iter() {
+        for (field, field_errors) in errors.0.iter() {
             let messages = field_errors
                 .iter()
                 .map(|err| err.message.as_deref().unwrap_or("invalid value").to_owned())
@@ -241,7 +241,7 @@ impl IntoResponse for AppError {
 
 /// Map an Axum JSON-body rejection to the shared envelope. The raw serde
 /// error is deliberately not exposed.
-pub fn from_json_rejection(rejection: axum::extract::JsonRejection) -> AppError {
+pub fn from_json_rejection(rejection: axum::extract::rejection::JsonRejection) -> AppError {
     if rejection.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE {
         AppError::BadRequest("content-type must be application/json".to_owned())
     } else {
@@ -249,12 +249,12 @@ pub fn from_json_rejection(rejection: axum::extract::JsonRejection) -> AppError 
     }
 }
 
-pub fn from_query_rejection(rejection: axum::extract::QueryRejection) -> AppError {
+pub fn from_query_rejection(rejection: axum::extract::rejection::QueryRejection) -> AppError {
     let _ = rejection;
     AppError::BadRequest("invalid query parameters".to_owned())
 }
 
-pub fn from_path_rejection(rejection: axum::extract::PathRejection) -> AppError {
+pub fn from_path_rejection(rejection: axum::extract::rejection::PathRejection) -> AppError {
     let _ = rejection;
     AppError::BadRequest("invalid path parameter".to_owned())
 }

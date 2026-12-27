@@ -46,7 +46,7 @@ pub fn client_ip(headers: &HeaderMap) -> String {
 pub async fn register(
     State(state): State<AppState>,
     headers: HeaderMap,
-    payload: Result<Json<RegisterRequest>, axum::extract::JsonRejection>,
+    payload: Result<Json<RegisterRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<(StatusCode, Json<AuthResponse>), AppError> {
     let Json(request) = payload.map_err(from_json_rejection)?;
     let response = services::auth::register(&state, request, &client_ip(&headers)).await?;
@@ -69,7 +69,7 @@ pub async fn register(
 pub async fn login(
     State(state): State<AppState>,
     headers: HeaderMap,
-    payload: Result<Json<LoginRequest>, axum::extract::JsonRejection>,
+    payload: Result<Json<LoginRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<AuthResponse>, AppError> {
     let Json(request) = payload.map_err(from_json_rejection)?;
     let response = services::auth::login(&state, request, &client_ip(&headers)).await?;
@@ -90,7 +90,7 @@ pub async fn login(
 )]
 pub async fn refresh(
     State(state): State<AppState>,
-    payload: Result<Json<RefreshRequest>, axum::extract::JsonRejection>,
+    payload: Result<Json<RefreshRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<AuthResponse>, AppError> {
     let Json(request) = payload.map_err(from_json_rejection)?;
     let response = services::auth::refresh(&state, request).await?;
@@ -110,7 +110,7 @@ pub async fn refresh(
 )]
 pub async fn logout(
     State(state): State<AppState>,
-    payload: Result<Json<LogoutRequest>, axum::extract::JsonRejection>,
+    payload: Result<Json<LogoutRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Result<StatusCode, AppError> {
     let Json(request) = payload.map_err(from_json_rejection)?;
     request.validate()?;
